@@ -1,55 +1,79 @@
 import itertools
+from pathlib import Path
+import re
 
-import nlp2
-import pkg_resources
+
+_DATA = Path(__file__).resolve().parent / "data"
+_ALIASES = {
+    "zh": ("zho-s", "zho-t"),
+    "zh-tw": ("zho-t",),
+    "zh-hant": ("zho-t",),
+    "zh-cn": ("zho-s",),
+    "zh-hans": ("zho-s",),
+}
+_TOKEN = re.compile(r"[a-zA-Z]+(?:'[a-zA-Z]+)*|[0-9]+|[^\s]")
 
 
 class IPA2:
-    def __init__(self, lang='yue'):
-        super().__init__()
+    """Longest-match lookup in the bundled pronunciation dictionaries."""
+
+    def __init__(self, lang="yue"):
+        languages = [lang] if isinstance(lang, str) else lang
+        if not isinstance(languages, (list, tuple)) or not languages:
+            raise ValueError("provide a language code or a non-empty list of codes")
         self.data = {}
-        if isinstance(lang, str):
-            self.data = self.load_lang_to_list(lang)
-        elif isinstance(lang, list):
-            for i in lang:
-                self.data.update(self.load_lang_to_list(i))
+        for code in languages:
+            self.data.update(self.load_lang_to_list(code))
+        self._max_length = max(map(len, self.data))
+
+    @staticmethod
+    def available_languages():
+        """Return the installed dictionary names, excluding aliases."""
+        return sorted(path.stem for path in _DATA.glob("*.tsv"))
 
     def load_lang_to_list(self, lang):
-        file_loc = pkg_resources.resource_filename(__name__, 'data/' + lang + '.tsv')
-        if nlp2.is_file_exist(file_loc):
-            tdict = nlp2.read_csv(file_loc, delimiter='\t')
-            t = {}
-            for i in tdict:
-                t[i[0]] = i[1]
-            return t
-        else:
-            assert FileNotFoundError
+        if not isinstance(lang, str):
+            raise ValueError("language codes must be strings")
+        code = lang.strip().lower().replace("_", "-")
+        installed = self.available_languages()
+        entries = {}
+        for name in _ALIASES.get(code, (code,)):
+            if name not in installed:
+                raise ValueError("Unknown language {!r}. See IPA2.available_languages().".format(lang))
+            with (_DATA / (name + ".tsv")).open(encoding="utf-8-sig") as file:
+                for line in file:
+                    word, readings = line.rstrip("\r\n").split("\t", 1)
+                    entries[word] = readings
+        return entries
 
-    def convert_sent(self, input='測試的句子'):
-        not_converted_char = []
-        input = nlp2.split_sentence_to_array(input, False)
-        result = []
-        # maximum match
-        senlen = len(input)
+    def convert_sent(self, input="測試的句子", max_results=None):
+        """Return (candidate readings, unmatched tokens), both lists in input order.
+
+        Set max_results to limit the Cartesian product for ambiguous phrases.
+        """
+        if not isinstance(input, str):
+            raise TypeError("input must be a string")
+        if max_results is not None and (not isinstance(max_results, int)
+                                        or isinstance(max_results, bool) or max_results < 1):
+            raise ValueError("max_results must be a positive integer or None")
+        tokens = _TOKEN.findall(input)
+        options, unmatched = [], []
         start = 0
-        while start < senlen:
-            matched = False
-            for i in range(senlen, 0, -1):
-                string = "".join(input[start:start + i])
-                if string in self.data:
-                    result.append(string)
-                    matched = True
+        while start < len(tokens):
+            # A dictionary key cannot span more tokens than its character count.
+            end = min(len(tokens), start + self._max_length)
+            for stop in range(end, start, -1):
+                word = "".join(tokens[start:stop])
+                value = self.data.get(word) or self.data.get(word.lower())
+                if value is not None:
+                    options.append(value.split(","))
+                    start = stop
                     break
-            if not matched:
-                i = 1
-                result.append(input[start])
-            start += i
-
-        # get all combination
-        ipa_result = []
-        for i in result:
-            if i in self.data:
-                ipa_result.append(self.data[i].split(","))
             else:
-                not_converted_char.append(i)
-        return [" ".join(x) for x in itertools.product(*ipa_result)], not_converted_char
+                unmatched.append(tokens[start])
+                start += 1
+
+        if not options:
+            return [], unmatched
+        products = itertools.islice(itertools.product(*options), max_results)
+        return [" ".join(reading) for reading in products], unmatched

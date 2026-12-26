@@ -21,9 +21,6 @@ setup(
         'Programming Language :: Python :: 3.6',
     ],
     keywords='nlp file io string text mining ipa voice',
-    zip_safe=True,
-    install_requires=[
-        "nlp2"
-    ],
+    zip_safe=False,
     packages=find_packages()
 )

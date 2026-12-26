@@ -1,34 +1,51 @@
-#   📖  IPA2
+# IPA2
 
-Tools for convert Text to IPA in python
+Look up candidate IPA transcriptions using bundled dictionaries. All lookups
+run locally. From this checkout install with `python -m pip install .`.
 
-## Usage
+## Try a sentence
 
-Install:
-
-```
-pip install ipa2
-```
-
-Before using :
-```
+```python
 from ipa2 import IPA2
+
+cantonese = IPA2("yue")
+readings, unmatched = cantonese.convert_sent("你好")
+print(readings)   # ['lei˩˧hou˧˥', 'nei˩˧hou˧˥']
+print(unmatched)  # []
+
+mandarin = IPA2("zh-TW")
+print(mandarin.convert_sent("歡迎，Hello！"))
+# (['xwan˥˥ɪŋ˧˥'], ['，', 'Hello', '！'])
 ```
 
-# Features
-*   [Convert Text to IPA](#convert)  
+`convert_sent` returns a pair of lists. The first contains combinations of
+dictionary readings, using the longest matching entries first. The second
+lists unmatched tokens in input order, including punctuation. When nothing
+matches, the first list is empty. Earlier versions returned a single empty
+string in that case.
 
-<h2 id="convert">Convert Text to IPA</h2>    
+## Pick a dictionary
 
-### convert_sent(sent)
-Arguments  
-- `sent(String)` : sentence to convert (string)
+| Code | Dictionary |
+| --- | --- |
+| `yue` (default) | Cantonese |
+| `zho-t`, `zh-TW`, `zh-Hant` | Mandarin in traditional characters |
+| `zho-s`, `zh-CN`, `zh-Hans` | Mandarin in simplified characters |
+| `zh` | Both Mandarin dictionaries, traditional entries take precedence |
+| `eng-us`, `eng-uk` | US or UK English |
 
-Returns  
-- `list(String)` : list of the result
-Examples  
+```python
+print(IPA2.available_languages())  # installed TSV names
+mixed = IPA2(["yue", "eng-us"])
+readings, unmatched = mixed.convert_sent("你好 Hello!", max_results=2)
 ```
-IPAConverter('yue')
-print(IPAConverter.convert_sent("你好"))
-## ['nei˩˧ hou˧˥', 'lei˩˧ hou˧˥']
-```
+
+For a list of dictionaries, later entries take precedence on duplicate keys.
+Lookups try the original spelling, then lowercase. Multiple readings multiply
+across words. Set a positive `max_results` to limit the combinations produced
+for long inputs. The default `None` enumerates all combinations.
+
+The order follows the dictionary. Choosing a reading for a specific context,
+including tone changes, may require additional linguistic judgment.
+
+Run the tests with `python -m unittest ipa2.test`.

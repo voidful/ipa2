@@ -11,7 +11,11 @@ _ALIASES = {
     "zh-cn": ("zho-s",),
     "zh-hans": ("zho-s",),
 }
-_TOKEN = re.compile(r"[a-zA-Z]+(?:'[a-zA-Z]+)*|[0-9]+|[^\s]")
+# Normalize Latin letter width only after trying the original dictionary key.
+# In particular, Japanese dictionaries include mixed-width entries.
+_LATIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+_NARROW = str.maketrans({chr(ord(c) + 0xFEE0): c for c in _LATIN})
+_TOKEN = re.compile(r"[a-zA-ZＡ-Ｚａ-ｚ]+(?:'[a-zA-ZＡ-Ｚａ-ｚ]+)*|[0-9]+|[^\s]")
 
 
 class IPA2:
@@ -65,6 +69,10 @@ class IPA2:
             for stop in range(end, start, -1):
                 word = "".join(tokens[start:stop])
                 value = self.data.get(word) or self.data.get(word.lower())
+                if value is None:
+                    folded = word.translate(_NARROW)
+                    if folded != word:
+                        value = self.data.get(folded) or self.data.get(folded.lower())
                 if value is not None:
                     options.append(value.split(","))
                     start = stop

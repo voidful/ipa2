@@ -53,3 +53,14 @@ class Test(unittest.TestCase):
         readings, missing = IPA2(["yue", "eng-us"]).convert_sent("你好 Hello!")
         self.assertEqual(missing, ["!"])
         self.assertEqual(len(readings), 4)
+
+    def test_full_width_latin_words_in_mixed_text(self):
+        lookup = IPA2(["zh-TW", "eng-us"])
+        expected = lookup.convert_sent("歡迎，Hello！")
+        self.assertEqual(expected[1], ["，", "！"])
+        for word in ("Ｈｅｌｌｏ", "ＨeＬlo", "ＨＥＬＬＯ"):
+            self.assertEqual(lookup.convert_sent("歡迎，" + word + "！"), expected)
+            self.assertEqual(self.yue.convert_sent(word), ([], [word]))
+
+    def test_native_dictionary_spelling_still_wins(self):
+        self.assertEqual(IPA2("jpn").convert_sent("おｋ"), (["oke", "oːkeː"], []))

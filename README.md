@@ -24,6 +24,17 @@ lists unmatched tokens in input order, including punctuation. When nothing
 matches, the first list is empty. Earlier versions returned a single empty
 string in that case.
 
+Full-width Latin letters can also match English dictionary entries. An
+exact spelling in the selected dictionary takes priority. Missing words
+and punctuation keep their original spelling.
+
+```python
+from ipa2 import IPA2
+
+lookup = IPA2(["zh-TW", "eng-us"])
+assert lookup.convert_sent("歡迎，Ｈｅｌｌｏ！") == lookup.convert_sent("歡迎，Hello！")
+```
+
 ## Pick a dictionary
 
 | Code | Dictionary |

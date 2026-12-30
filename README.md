@@ -3,6 +3,8 @@
 Look up candidate IPA transcriptions using bundled dictionaries. All lookups
 run locally. From this checkout install with `python -m pip install .`.
 
+[Package definition](setup.py) · [Transcription code](ipa2)
+
 ## Try a sentence
 
 ```python
